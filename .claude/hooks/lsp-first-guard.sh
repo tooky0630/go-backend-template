@@ -1,23 +1,28 @@
-#!/bin/bash
-# .claude/hooks/lsp-first-guard.sh
-# PreToolUse(Grep) 触发：检测是否在搜索代码符号
+#!/usr/bin/env bash
+# PreToolUse(Grep) — 检测搜索 Go 符号时提示改用 LSP。
+set -uo pipefail
 
 INPUT="$(cat)"
 PATTERN="$(echo "$INPUT" | jq -r '.tool_input.pattern // empty')"
-INCLUDE="$(echo "$INPUT" | jq -r '.tool_input.include // empty')"
+INCLUDE="$(echo "$INPUT" | jq -r '.tool_input.glob // .tool_input.include // empty')"
 
-# 只拦截对 .go 文件的搜索
-[[ "$INCLUDE" == *".go"* || "$INCLUDE" == "" ]] || exit 0
-
-# 检测是否像代码符号（驼峰 / 帕斯卡命名）
-IS_SYMBOL=false
-if echo "$PATTERN" | grep -qE '^[a-z][a-zA-Z0-9]+$|^[A-Z][a-zA-Z0-9]+$'; then
-  IS_SYMBOL=true
+# 只在搜索 .go 文件或未限定文件类型时介入
+if [ -n "$INCLUDE" ] && [[ "$INCLUDE" != *".go"* ]]; then
+  exit 0
 fi
 
-if [[ "$IS_SYMBOL" == "true" ]]; then
-  # 返回提示，建议改用 LSP（exit 0 不阻断，只是加建议）
-  echo "{\"type\": \"text\", \"text\": \"[LSP hint] '$PATTERN' looks like a Go symbol. Consider using LSP(operation: 'findReferences', symbol: '$PATTERN') instead of Grep for precise, scope-aware results.\"}"
+# 像 Go 符号的命名：驼峰或帕斯卡且无正则元字符
+if echo "$PATTERN" | grep -qE '^[a-zA-Z][a-zA-Z0-9_]+$' \
+   && echo "$PATTERN" | grep -qE '[A-Z]'; then
+
+  HINT="[LSP hint] pattern '$PATTERN' 看起来是 Go 符号。请优先用 LSP(operation: 'workspaceSymbol' / 'findReferences' / 'goToDefinition') 替代 Grep，可获得 scope-aware 的精确结果。"
+
+  jq -n --arg ctx "$HINT" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      additionalContext: $ctx
+    }
+  }'
 fi
 
-exit 0  # 不阻断，只是提示
+exit 0

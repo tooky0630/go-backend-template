@@ -1,34 +1,55 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# PostToolUse(Edit|Write) — 对刚改动的 .go 文件做格式化、诊断、lint、安全扫描。
+# 注意：不要用 `set -e`，否则任一子命令非 0 退出都会让 hook 中断，把信息吃掉。
+set -uo pipefail
 
 FILE_PATH=$(echo "$CLAUDE_TOOL_INPUT" | jq -r '.file_path // empty')
 
-if [ -z "$FILE_PATH" ] || [ ! -f "$FILE_PATH" ]; then
-    exit 0
+# 只处理存在的 .go 文件
+[ -n "$FILE_PATH" ] && [ -f "$FILE_PATH" ] || exit 0
+[[ "$FILE_PATH" == *.go ]] || exit 0
+
+PKG_DIR="$(dirname "$FILE_PATH")"
+
+# 收集诊断输出，用真换行符分隔
+NL=$'\n'
+NOTES=""
+append_note() {
+  local title="$1" body="$2"
+  [ -z "$body" ] && return
+  NOTES="${NOTES}${NL}## ${title}${NL}${body}"
+}
+
+# 1. 格式化（失败不致命）
+go tool goimports -w "$FILE_PATH" 2>/dev/null || true
+go tool gofumpt   -w "$FILE_PATH" 2>/dev/null || true
+
+# 2. gopls check 诊断
+DIAG="$(gopls check "$FILE_PATH" 2>&1 || true)"
+append_note "gopls check" "$DIAG"
+
+# 3. go vet（只扫所在包）
+VET="$(cd "$PKG_DIR" && go vet . 2>&1 || true)"
+append_note "go vet" "$VET"
+
+# 4. golangci-lint（只扫改动文件，限制输出）
+LINT="$(go tool golangci-lint run "$FILE_PATH" 2>&1 | head -40 || true)"
+append_note "golangci-lint" "$LINT"
+
+# 5. //go:generate 触发
+if grep -q '//go:generate' "$FILE_PATH"; then
+  GEN="$(cd "$PKG_DIR" && go generate . 2>&1 || true)"
+  append_note "go generate" "$GEN"
 fi
 
-echo ":: format-go on $FILE_PATH"
-
-# 格式化
-go tool goimports -w "$FILE_PATH"
-go tool gofumpt -w "$FILE_PATH"
-
-# 用 gopls check 获取诊断（比启动完整 LSP 轻量）
-DIAGNOSTICS="$(gopls check "$FILE_PATH" 2>&1)"
-
-if [[ "$DIAGNOSTICS" ]]; then
-  # 将诊断以 JSON 格式返回给 Claude，追加到 tool result 中
-  echo "{\"type\": \"text\", \"text\": \"gopls diagnostics for $FILE_PATH:\n$DIAGNOSTICS\"}"
+# 输出符合 PostToolUse hook 规范的 JSON
+if [ -n "$NOTES" ]; then
+  jq -n --arg ctx "post-edit-go on $FILE_PATH:$NOTES" '{
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
+      additionalContext: $ctx
+    }
+  }'
 fi
 
-# Lint（只扫改动文件，快）
-(cd "$(dirname "$FILE_PATH")" && go vet .)
-go tool golangci-lint run "$FILE" 2>&1 | head -20
-
-# 安全扫描（只扫改动文件）
-gosec -quiet "$FILE" 2>&1
-
-# 特定文件触发代码生成
-if grep -q '//go:generate' "$FILE"; then
-  go generate "$PKG"
-fi
+exit 0

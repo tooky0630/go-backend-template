@@ -1,9 +1,9 @@
 server:
   address: ":8080"
-  serverRoot: "public"
   openapiPath: "/api.json"
   swaggerPath: "/swagger"
-  dumpRouterMap: false
+  dumpRouterMap: true
+  pprofEnabled: true
 
 logger:
   path: "logs"

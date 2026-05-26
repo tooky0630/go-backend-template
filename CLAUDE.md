@@ -69,6 +69,33 @@ Go 符号操作优先使用 LSP，不要用 Grep：
 - **service** 定义业务接口（interface），**logic** 实现接口
 - **dao** / **model/entity** / **model/do** 由 gf gen dao 自动生成，禁止手动修改
 
+## logic 包结构规范
+
+logic 包采用**扁平结构**，每个 service 接口的实现直接平铺在 `internal/logic/` 目录下，不使用子包。
+
+每个实现文件的结构：
+
+```go
+package logic
+
+import "github.com/tooky0630/go-backend-template/internal/service"
+
+func init() {
+    service.RegisterXxx(&sXxx{})
+}
+
+type sXxx struct{}
+
+// 实现 service.IXxx 接口的方法...
+```
+
+**关键规则**：
+- 文件名以领域命名（如 `hello.go`、`user.go`），与 service 接口对应
+- 每个文件包含一个 `init()` 函数，调用 `service.RegisterXxx()` 完成注册
+- 实现结构体为小写导出（`sXxx`），方法绑定在指针接收者上
+- `logic.go` 由 `gf gen service` 自动生成维护，不需要手动编辑
+- 新增 service 实现时，直接在 `logic/` 下新建文件即可，`gf gen service` 会自动更新 `logic.go`
+
 ## API 设计规范
 
 - 路径前缀 `/api/v1/`，资源名用复数

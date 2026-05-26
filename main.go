@@ -1,6 +1,8 @@
 package main
 
 import (
+	_ "github.com/tooky0630/go-backend-template/internal/logic"
+
 	"context"
 	"embed"
 

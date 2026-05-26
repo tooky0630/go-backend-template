@@ -1,17 +1,32 @@
-// Package service 定义业务接口，logic 包提供实现。
+// ================================================================================
+// Code generated and maintained by GoFrame CLI tool. DO NOT EDIT.
+// You can delete these comments if you wish manually maintain this interface file.
+// ================================================================================
+
 package service
 
-import "context"
+import (
+	"context"
+)
 
-// IHello 是 hello 域的业务接口。
-type IHello interface {
-	Greet(ctx context.Context, name string) (string, error)
+type (
+	IHello interface {
+		// Greet 返回问候语。
+		Greet(_ context.Context, name string) (string, error)
+	}
+)
+
+var (
+	localHello IHello
+)
+
+func Hello() IHello {
+	if localHello == nil {
+		panic("implement not found for interface IHello, forgot register?")
+	}
+	return localHello
 }
 
-var localHello IHello
-
-// Hello 返回当前注册的实现。
-func Hello() IHello { return localHello }
-
-// RegisterHello 注入实现，通常在 logic 包 init 中调用。
-func RegisterHello(i IHello) { localHello = i }
+func RegisterHello(i IHello) {
+	localHello = i
+}
