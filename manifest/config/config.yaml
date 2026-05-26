@@ -1,0 +1,61 @@
+server:
+  address: ":8080"
+  serverRoot: "public"
+  openapiPath: "/api.json"
+  swaggerPath: "/swagger"
+  dumpRouterMap: false
+
+logger:
+  path: "logs"
+  level: "all"
+  stdout: true
+  ctxKeys: ["TraceId"]
+
+database:
+  default:
+    type: "pgsql"
+    host: "127.0.0.1"
+    port: "5432"
+    user: "postgres"
+    pass: "postgres"
+    name: "app"
+    timezone: "UTC"
+    maxIdle: 10
+    maxOpen: 100
+    maxLifetime: "30s"
+
+redis:
+  default:
+    address: "127.0.0.1:6379"
+    db: 0
+    pass: ""
+
+jwt:
+  secret: "change-me-in-env"
+  accessTokenTTL: "2h"
+  refreshTokenTTL: "168h"
+  issuer: "go-backend-template"
+
+ratelimit:
+  enabled: true
+  rate: 100        # 每秒 100 个请求
+  burst: 200       # 突发上限
+
+storage:
+  endpoint: "127.0.0.1:9000"
+  accessKey: "minioadmin"
+  secretKey: "minioadmin"
+  useSSL: false
+  region: "us-east-1"
+  bucket: "default"
+
+mq:
+  type: "redis-stream"
+  maxLen: 10000
+  reclaimInterval: "30s"
+  reclaimMinIdle: "60s"
+
+otel:
+  enabled: false
+  endpoint: "127.0.0.1:4317"
+  serviceName: "go-backend-template"

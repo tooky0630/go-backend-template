@@ -1,0 +1,30 @@
+# Build artifacts
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+*.test
+*.out
+coverage.*
+
+# Logs
+logs/
+*.log
+
+# Editor
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Local overrides
+manifest/config/config.local.yaml
+.env
+.env.local
+
+# Build cache from Docker
+.docker-cache/
